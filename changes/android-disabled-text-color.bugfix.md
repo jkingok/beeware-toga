@@ -1,0 +1,1 @@
+On Android, resetting the text color of a widget such as a Button now restores the theme's colors for every state, so a disabled button's text is drawn in the theme's disabled color rather than its enabled one.
