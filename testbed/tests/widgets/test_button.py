@@ -1,9 +1,9 @@
 from unittest.mock import Mock
 
-from pytest import approx, fixture
+from pytest import approx, fixture, skip
 
 import toga
-from toga.colors import TRANSPARENT
+from toga.colors import RED, TRANSPARENT
 
 from ..assertions import assert_background_color
 from ..data import TEXTS
@@ -97,6 +97,21 @@ async def test_press(widget, probe):
     await probe.press()
     await probe.redraw("Button should be pressed")
     handler.assert_called_once_with(widget)
+
+
+async def test_disabled_color_reset(widget, probe):
+    "A button with its default color still shows the theme's disabled color."
+    if toga.platform.current_platform != "android":
+        skip("Only Android's default text color depends on the enabled state")
+
+    widget.style.color = RED
+    del widget.style.color
+    await probe.redraw("Button text color should be reset to the default")
+    enabled_color = probe.color
+
+    widget.enabled = False
+    await probe.redraw("Button should be disabled")
+    assert probe.color != enabled_color
 
 
 async def test_background_color_transparent(widget, probe):
