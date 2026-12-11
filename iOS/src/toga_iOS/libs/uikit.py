@@ -221,6 +221,13 @@ UIColor.declare_class_property("systemBackgroundColor")
 UIColor.declare_class_property("systemGrayColor")
 
 ######################################################################
+# UIAction.h, UIMenu.h, UIContextMenuConfiguration.h
+UIAction = ObjCClass("UIAction")
+UIMenu = ObjCClass("UIMenu")
+UIContextMenuConfiguration = ObjCClass("UIContextMenuConfiguration")
+UIMenuElementAttributesDestructive = 1 << 1
+
+######################################################################
 # UIContextualAction.h
 UIContextualAction = ObjCClass("UIContextualAction")
 

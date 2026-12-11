@@ -2,8 +2,11 @@ from typing import ClassVar
 
 from rubicon.objc import (
     SEL,
+    Block,
+    CGPoint,
     ObjCBlock,
     ObjCInstance,
+    objc_id,
     objc_method,
     objc_property,
 )
@@ -12,10 +15,14 @@ from travertino.size import at_least
 from toga_iOS.colors import native_color
 from toga_iOS.libs import (
     NSIndexPath,
+    UIAction,
     UIColor,
+    UIContextMenuConfiguration,
     UIContextualAction,
     UIContextualActionStyle,
     UIControlEventValueChanged,
+    UIMenu,
+    UIMenuElementAttributesDestructive,
     UIRefreshControl,
     UISwipeActionsConfiguration,
     UITableViewCell,
@@ -132,6 +139,14 @@ class TogaTableViewController(UITableViewController):
         return UISwipeActionsConfiguration.configurationWithActions(actions)
 
     @objc_method
+    def tableView_contextMenuConfigurationForRowAtIndexPath_point_(
+        self, tableView, indexPath, point: CGPoint
+    ) -> ObjCInstance:
+        # A long press, or a secondary click on a Mac, shows the row's actions
+        # as a menu, as swiping does.
+        return self.impl.context_menu_configuration(indexPath.row)
+
+    @objc_method
     def refresh(self):
         self.interface.on_refresh()
 
@@ -207,6 +222,54 @@ class DetailedList(Widget):
             ObjCBlock(actionPerformed, None, bool)(True)
 
         return handle_secondary_action
+
+    def context_menu_configuration(self, row):
+        """The context menu of `row`'s actions, or None if it has none."""
+        actions = []
+        for enabled, title, handler in (
+            (
+                self.primary_action_enabled,
+                self.interface._primary_action,
+                self.interface.on_primary_action,
+            ),
+            (
+                self.secondary_action_enabled,
+                self.interface._secondary_action,
+                self.interface.on_secondary_action,
+            ),
+        ):
+            if enabled:
+                actions.append(self._menu_action(title, handler, row))
+        if not actions:
+            return None
+
+        menu = UIMenu.menuWithTitle("", children=actions)
+
+        def provide_menu(suggested_actions):
+            # A block's result goes back to Objective-C as a plain pointer
+            return menu.ptr.value
+
+        # UIKit copies the blocks it is given, and Rubicon keeps a copied
+        # block's Python function alive until UIKit releases it.
+        return UIContextMenuConfiguration.configurationWithIdentifier(
+            None,
+            previewProvider=None,
+            actionProvider=Block(provide_menu, objc_id, objc_id),
+        )
+
+    def _menu_action(self, title, handler, row):
+        def perform(action):
+            handler(row=self.interface.data[row])
+
+        action = UIAction.actionWithTitle(
+            title,
+            image=None,
+            identifier=None,
+            handler=Block(perform, None, objc_id),
+        )
+        if title in self.DESTRUCTIVE_NAMES:
+            action.attributes = UIMenuElementAttributesDestructive
+        return action
 
     def after_on_refresh(self, widget, result):
         self.native_controller.refreshControl.endRefreshing()
