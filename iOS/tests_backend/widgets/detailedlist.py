@@ -1,5 +1,6 @@
 import asyncio
 
+from rubicon.objc import CGPoint
 from rubicon.objc.api import Block, ObjCClass
 
 from toga_iOS.libs import (
@@ -156,7 +157,44 @@ class DetailedListProbe(SimpleProbe):
         # Confirm the completion handler was invoked.
         assert action_done
 
+    def _check_context_menu(self, row):
+        # A long press or secondary click shows the enabled actions as a menu.
+        # As with swipes, the menu can't be shown programmatically, so check the
+        # configuration and the menu, and invoke the parts the blocks would.
+        path = NSIndexPath.indexPathForRow(row, inSection=0)
+        config = (
+            self.native.delegate
+        ).tableView_contextMenuConfigurationForRowAtIndexPath_point_(
+            self.native,
+            path,
+            CGPoint(0, 0),
+        )
+        titles = [
+            title
+            for enabled, title in (
+                (self.impl.primary_action_enabled, self.widget._primary_action),
+                (self.impl.secondary_action_enabled, self.widget._secondary_action),
+            )
+            if enabled
+        ]
+        if not titles:
+            assert config is None
+            return
+
+        assert config is not None
+        menu = self.impl.context_menu(row)
+        assert [str(action.title) for action in menu.children] == titles
+        assert all(action.attributes == 0 for action in menu.children)
+        assert self.impl.provide_menu(menu, None) == menu.ptr.value
+
+        performed = []
+        self.impl.perform_menu_action(
+            lambda row: performed.append(row), row, menu.children[0]
+        )
+        assert performed == [self.widget.data[row]]
+
     async def perform_primary_action(self, row, active=True):
+        self._check_context_menu(row)
         path = NSIndexPath.indexPathForRow(row, inSection=0)
         # Need to use the long form of this method because the first argument when used
         # as a selector is ambiguous with a property of the same name on the object.
@@ -179,6 +217,7 @@ class DetailedListProbe(SimpleProbe):
             assert len(config.actions) == 0
 
     async def perform_secondary_action(self, row, active=True):
+        self._check_context_menu(row)
         path = NSIndexPath.indexPathForRow(row, inSection=0)
         # Need to use the long form of this method because the first argument when used
         # as a selector is ambiguous with a property of the same name on the object.

@@ -13,7 +13,7 @@ class Divider(Widget):
         self.native.impl = self
 
         # Background color needs to be set or else divider will not be visible.
-        self.system_gray_color = UIColor.systemGrayColor()
+        self.system_gray_color = UIColor.systemGrayColor
         self.native.backgroundColor = self.system_gray_color
 
         # Add the layout constraints
