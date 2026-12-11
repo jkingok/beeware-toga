@@ -1,3 +1,4 @@
+from functools import partial
 from typing import ClassVar
 
 from rubicon.objc import (
@@ -223,53 +224,59 @@ class DetailedList(Widget):
 
         return handle_secondary_action
 
+    def context_menu(self, row):
+        """The menu of `row`'s actions, or None if it has none."""
+        actions = [
+            self._menu_action(title, handler, row)
+            for enabled, title, handler in (
+                (
+                    self.primary_action_enabled,
+                    self.interface._primary_action,
+                    self.interface.on_primary_action,
+                ),
+                (
+                    self.secondary_action_enabled,
+                    self.interface._secondary_action,
+                    self.interface.on_secondary_action,
+                ),
+            )
+            if enabled
+        ]
+        return UIMenu.menuWithTitle("", children=actions) if actions else None
+
     def context_menu_configuration(self, row):
-        """The context menu of `row`'s actions, or None if it has none."""
-        actions = []
-        for enabled, title, handler in (
-            (
-                self.primary_action_enabled,
-                self.interface._primary_action,
-                self.interface.on_primary_action,
-            ),
-            (
-                self.secondary_action_enabled,
-                self.interface._secondary_action,
-                self.interface.on_secondary_action,
-            ),
-        ):
-            if enabled:
-                actions.append(self._menu_action(title, handler, row))
-        if not actions:
+        """The context menu configuration for `row`, or None if it has no actions."""
+        menu = self.context_menu(row)
+        if menu is None:
             return None
-
-        menu = UIMenu.menuWithTitle("", children=actions)
-
-        def provide_menu(suggested_actions):
-            # A block's result goes back to Objective-C as a plain pointer
-            return menu.ptr.value
-
         # UIKit copies the blocks it is given, and Rubicon keeps a copied
         # block's Python function alive until UIKit releases it.
         return UIContextMenuConfiguration.configurationWithIdentifier(
             None,
             previewProvider=None,
-            actionProvider=Block(provide_menu, objc_id, objc_id),
+            actionProvider=Block(partial(self.provide_menu, menu), objc_id, objc_id),
         )
 
-    def _menu_action(self, title, handler, row):
-        def perform(action):
-            handler(row=self.interface.data[row])
+    def provide_menu(self, menu, suggested_actions):
+        # A block's result goes back to Objective-C as a plain pointer
+        return menu.ptr.value
 
+    def _menu_action(self, title, handler, row):
         action = UIAction.actionWithTitle(
             title,
             image=None,
             identifier=None,
-            handler=Block(perform, None, objc_id),
+            handler=Block(
+                partial(self.perform_menu_action, handler, row), None, objc_id
+            ),
         )
-        if title in self.DESTRUCTIVE_NAMES:
-            action.attributes = UIMenuElementAttributesDestructive
+        action.attributes = (
+            UIMenuElementAttributesDestructive if title in self.DESTRUCTIVE_NAMES else 0
+        )
         return action
+
+    def perform_menu_action(self, handler, row, action):
+        handler(row=self.interface.data[row])
 
     def after_on_refresh(self, widget, result):
         self.native_controller.refreshControl.endRefreshing()
