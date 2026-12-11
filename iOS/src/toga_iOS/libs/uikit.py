@@ -213,6 +213,12 @@ UIColor.declare_class_property("purpleColor")
 UIColor.declare_class_property("redColor")
 UIColor.declare_class_property("whiteColor")
 UIColor.declare_class_property("yellowColor")
+# System colors are class properties. Declare them, so Rubicon treats them as
+# properties wherever the runtime metadata for a class property is missing
+# or present: an iPad app running on a Mac (Mac Catalyst UIKit) reports some of
+# them as properties, where iOS reports them as methods.
+UIColor.declare_class_property("systemBackgroundColor")
+UIColor.declare_class_property("systemGrayColor")
 
 ######################################################################
 # UIContextualAction.h
