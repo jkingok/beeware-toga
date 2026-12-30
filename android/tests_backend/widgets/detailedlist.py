@@ -1,6 +1,7 @@
 import asyncio
 
 from android.os import SystemClock
+from android.text import TextUtils
 from android.view import KeyEvent
 from android.widget import (
     ImageView,
@@ -61,6 +62,11 @@ class DetailedListProbe(SimpleProbe):
         subtitle_view = text_layout.getChildAt(1)
         assert isinstance(subtitle_view, TextView)
         assert str(subtitle_view.getText()) == subtitle
+
+        # Each is one line, cut short rather than wrapped
+        for text_view in (title_view, subtitle_view):
+            assert text_view.getMaxLines() == 1
+            assert text_view.getEllipsize() == TextUtils.TruncateAt.END
 
     def _row_layout(self, row):
         return self.linear_layout.getChildAt(row)
