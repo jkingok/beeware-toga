@@ -224,7 +224,7 @@ class Window:
         try:
             # systemBackgroundColor() was introduced in iOS 13
             # We don't test on iOS 12, so mark the other branch as nocover
-            self.native.backgroundColor = UIColor.systemBackgroundColor()
+            self.native.backgroundColor = UIColor.systemBackgroundColor
         except AttributeError:  # pragma: no cover
             self.native.backgroundColor = UIColor.whiteColor
 

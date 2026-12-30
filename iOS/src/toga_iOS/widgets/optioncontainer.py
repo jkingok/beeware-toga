@@ -16,9 +16,20 @@ class TogaTabBarController(UITabBarController):
     @objc_method
     def tabBar_didSelectItem_(self, tabBar, item) -> None:
         # An item that actually on the tab bar has been selected
-        self.performSelector(SEL("refreshContent"), withObject=None, afterDelay=0)
-        # Notify of the change in selection.
-        self.interface.on_select()
+        self.impl.tab_selected()
+
+    @objc_method
+    def tabBarController_didSelectViewController_(
+        self, tabBarController, viewController
+    ) -> None:
+        # The tab bar that iPadOS 18 shows at the top (and an iPad app on a Mac)
+        # selects tabs without sending tabBar:didSelectItem:; the controller
+        # still tells its delegate. Where both are sent, they're one selection.
+        self.impl.tab_selected()
+
+    @objc_method
+    def endTabSelection(self) -> None:
+        self.impl.selecting_tab = False
 
     @objc_method
     def navigationController_willShowViewController_animated_(
@@ -68,6 +79,8 @@ class OptionContainer(Widget):
         self.native = self.native_controller.view
 
         self.sub_containers = []
+        # A tab selected in the GUI may be reported twice in one event
+        self.selecting_tab = False
 
         # Add the layout constraints
         self.add_constraints()
@@ -81,6 +94,20 @@ class OptionContainer(Widget):
         self.native_controller.performSelector(
             SEL("refreshContent"), withObject=None, afterDelay=0
         )
+
+    def tab_selected(self):
+        """A tab was selected in the GUI: lay it out, and notify once."""
+        if self.selecting_tab:
+            return
+        self.selecting_tab = True
+        self.native_controller.performSelector(
+            SEL("endTabSelection"), withObject=None, afterDelay=0
+        )
+        self.native_controller.performSelector(
+            SEL("refreshContent"), withObject=None, afterDelay=0
+        )
+        # Notify of the change in selection.
+        self.interface.on_select()
 
     def content_refreshed(self, container):
         container.min_width = container.content.interface.layout.min_width

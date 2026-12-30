@@ -43,6 +43,13 @@ class OptionContainerProbe(SimpleProbe):
                     self.impl.native_controller.tabBar,
                     index - n_disabled,
                 )
+                # The controller also tells its delegate; that's the same
+                # selection, and only the tab bar iPadOS 18 shows at the top
+                # sends this alone.
+                self.impl.native_controller.tabBarController_didSelectViewController_(
+                    self.impl.native_controller,
+                    self.impl.native_controller.selectedViewController,
+                )
 
     def select_more(self):
         # iPhones use the More mechanism, iPads scroll
